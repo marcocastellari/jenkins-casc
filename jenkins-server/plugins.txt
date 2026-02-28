@@ -1,0 +1,16 @@
+git:5.8.1
+workflow-aggregator:608.v67378e9d3db_1
+configuration-as-code:2006.v001a_2ca_6b_574
+matrix-auth:3.2.8
+job-dsl:1.93
+docker-workflow:634.vedc7242b_eda_7
+docker-plugin:1274.vc0203fdf2e74
+blueocean
+pipeline-stage-view:2.38
+github:1.45.0
+github-api:1.330-492.v3941a_032db_2a_
+github-branch-source:1917.v9ee8a_39b_3d0d
+credentials:1453.v9b_a_29777a_b_fd
+credentials-binding:702.vfe613e537e88
+plain-credentials:199.v9f8e1f741799
+swarm

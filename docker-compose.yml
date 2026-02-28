@@ -1,0 +1,106 @@
+services:
+  # jenkins-server-orchestrator
+  server:
+    labels:
+      maintainer: "Marco Castellari <marco.castellari01@gmail.com>"
+    build: 
+      context: ./jenkins-server
+      dockerfile: Dockerfile
+    container_name: orchestrator
+    restart: unless-stopped
+    ports:
+      - "8080:8080"     # Jenkins web interface
+      - "50000:50000"   # Jenkins agent communication
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock  # Docker socket for Docker-in-Docker
+      - ./jenkins-server/jenkins-casc.yaml:/var/jenkins_home/jenkins-casc.yaml:ro  # mount file
+    networks:
+      - jenkins-network
+    environment:
+      - CASC_JENKINS_CONFIG=/var/jenkins_home/jenkins-casc.yaml
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - JENKINS_OPTS=--httpPort=8080
+      # Security: Pass password environment variables to Jenkins
+      - JENKINS_ADMIN_PASSWORD=${JENKINS_ADMIN_PASSWORD}
+      - JENKINS_DEVELOPER_PASSWORD=${JENKINS_DEVELOPER_PASSWORD}
+      - JENKINS_VIEWER_PASSWORD=${JENKINS_VIEWER_PASSWORD}
+      # GitHub Integration
+      - GITHUB_PAT=${GITHUB_PAT}
+      - GITHUB_USERNAME=${GITHUB_USERNAME}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/login || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # jenkins-server-agent-gcc
+  agent-gcc:
+    build:
+      context: ./agent-gcc
+      dockerfile: Dockerfile
+    container_name: agent-gcc
+    restart: unless-stopped
+    volumes:
+      - agent_gcc_workspace:/home/jenkins/agent
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - jenkins-network
+    # -master: should be the address of jenkins (server is the name of jenkins container)
+    command: >
+      -master http://server:8080
+      -username admin
+      -password ${JENKINS_ADMIN_PASSWORD}
+      -name docker-agent-gcc
+      -labels "docker gcc"
+      -executors 2
+      -fsroot /home/jenkins/agent
+      -disableSslVerification
+    depends_on:
+      server: # name of the orchestrator container
+        condition: service_healthy
+
+  # jenkins-server-agent-stm32
+  agent-stm32:
+    build:
+      context: ./agent-stm32
+      dockerfile: Dockerfile
+    container_name: agent-stm32
+    restart: unless-stopped
+    privileged: true  # Required for USB device access
+    volumes:
+      - agent_stm32_workspace:/home/jenkins/agent
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /dev:/dev  # USB device access for STM32 programming
+    networks:
+      - jenkins-network
+    # -master: should be the address of jenkins (server is the name of jenkins container)
+    command: >
+      -master http://server:8080
+      -username admin
+      -password ${JENKINS_ADMIN_PASSWORD}
+      -name docker-agent-stm32
+      -labels "docker stm32"
+      -executors 2
+      -fsroot /home/jenkins/agent
+      -disableSslVerification
+    environment:
+      # STM32 specific environment variables
+      - ARM_TOOLCHAIN_PATH=/opt/arm-toolchain/bin
+      - STM32_PROGRAMMER_CLI=/opt/stm32cubeprg/bin/STM32_Programmer_CLI
+    depends_on:
+      server: # name of the orchestrator container
+        condition: service_healthy
+
+networks:
+  jenkins-network:
+    driver: bridge
+
+volumes:
+  jenkins_home:
+    driver: local
+  agent_gcc_workspace:
+    driver: local
+  agent_stm32_workspace:
+    driver: local

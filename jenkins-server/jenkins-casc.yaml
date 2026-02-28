@@ -1,0 +1,148 @@
+jenkins:
+  systemMessage: "Jenkins configured automatically by Jenkins Configuration as Code plugin"
+
+  # Set built-in node executors to 0 (best practice - don't run jobs on master)
+  numExecutors: 0
+
+  # Security Realm for user authentication
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+
+        - id: "developer"
+          password: "${JENKINS_DEVELOPER_PASSWORD}"
+
+        - id: "viewer"
+          password: "${JENKINS_VIEWER_PASSWORD}"
+
+  # Authorization Strategy
+  authorizationStrategy:
+    projectMatrix:
+      entries:
+        - user:
+            name: admin
+            permissions:
+              - Overall/Administer
+        - user:
+            name: developer
+            permissions:
+              - Overall/Read
+              - Job/Build
+              - Job/Create
+              - Job/Delete
+              - Job/Configure
+              - Job/Workspace
+        - user:
+            name: viewer
+            permissions:
+              - Overall/Read
+
+# Note: Nodes are auto-registered by Swarm agents
+
+# Credentials Configuration
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              id: "github-pat"
+              description: "GitHub Personal Access Token"
+              secret: "${GITHUB_PAT}"
+          - usernamePassword:
+              id: "github-user-pat"
+              description: "GitHub Username and PAT"
+              username: "${GITHUB_USERNAME}"
+              password: "${GITHUB_PAT}"
+
+# GitHub Configuration
+unclassified:
+  gitHubConfiguration:
+    apiRateLimitChecker: ThrottleOnOver
+  gitHubPluginConfig:
+    hookUrl: "http://jenkins-server:8080/github-webhook/"
+    configs:
+      - name: "github-server"
+        apiUrl: "https://api.github.com"
+        credentialsId: "github-pat"
+        manageHooks: true
+      
+
+# Tool Configuration
+tool:
+  git:
+    installations:
+      - name: "Default"
+        home: "/usr/bin/git"
+  maven:
+    installations:
+      - name: maven3
+        properties:
+          - installSource:
+              installers:
+                - maven:
+                    id: "3.8.4"
+
+# Pipeline Job Configuration - All pipelines reference Jenkinsfile from repositories
+jobs:
+  # GCC Build Pipeline - References Jenkinsfile from repository
+  - script: |
+      try {
+        pipelineJob('gcc-project-build') {
+          description('C/C++ project build using GCC agent')
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote {
+                    url('https://github.com/marcocastellari/cpp-hello-world.git')
+                    credentials('github-user-pat')
+                  }
+                  branch('*/main')
+                }
+              }
+              scriptPath('Jenkinsfile')
+            }
+          }
+          triggers {
+            githubPush()
+          }
+          properties {
+            githubProjectUrl('https://github.com/marcocastellari/cpp-hello-world.git')
+          }
+        }
+      } catch (Exception e) {
+        println "Failed to create job: ${e.message}"
+      }
+
+  # STM32 Firmware Pipeline - References Jenkinsfile from repository  
+  - script: |
+      try {
+        pipelineJob('stm32-firmware-build') {
+          description('STM32 embedded firmware build using specialized agent')
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote {
+                    url('https://github.com/marcocastellari/stm32-hello-world.git')
+                    credentials('github-user-pat')
+                  }
+                  branch('*/main')
+                }
+              }
+              scriptPath('Jenkinsfile')
+            }
+          }
+          triggers {
+            githubPush()
+          }
+          properties {
+            githubProjectUrl('https://github.com/marcocastellari/stm32-hello-world.git')
+          }
+        }
+      } catch (Exception e) {
+        println "Failed to create job: ${e.message}"
+      }
