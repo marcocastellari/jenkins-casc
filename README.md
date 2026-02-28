@@ -1,4 +1,4 @@
-# Jenkins Infrastructure with Docker
+# Jenkins with Configuration as Code on Docker
 
 This project sets up a complete Jenkins infrastructure using Docker Compose, featuring:
 
@@ -16,12 +16,16 @@ jenkins-jcasc/
 │   ├── Dockerfile              # Jenkins server image
 │   ├── jenkins-casc.yaml       # Jenkins Configuration as Code
 │   └── plugins.txt             # Jenkins plugins to install
-├── agent/
+├── agent-gcc/
 │   └── Dockerfile              # GCC build agent
 ├── agent-stm32/
 │   └── Dockerfile              # STM32 build agent
 └── README.md                   # This file
 ```
+
+Sample repositories used in this configuration:
+- [marcocastellari/cpp-hello-world](https://github.com/marcocastellari/cpp-hello-world.git)
+- [marcocastellari/stm32-hello-world](https://github.com/marcocastellari/stm32-hello-world.git)
 
 ## Quick Start
 
@@ -67,7 +71,7 @@ This will:
   - Developer: `developer` / `[your JENKINS_DEVELOPER_PASSWORD]`
   - Viewer: `viewer` / `[your JENKINS_VIEWER_PASSWORD]`
 
-### 3. Connect the Agent
+### 4. Connect the Agent
 
 The agent should automatically connect to Jenkins. You can verify this in:
 - Jenkins Dashboard → Manage Jenkins → Nodes
